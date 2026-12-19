@@ -5,7 +5,7 @@ use crate::{
     asset::{DirLoadable, Storable},
     entry::{CacheEntry, UntypedHandle},
     hot_reloading,
-    key::Type,
+    key::AssetType,
     map::{AssetMap, Hasher},
     source::{FileSystem, Source},
 };
@@ -238,7 +238,7 @@ impl AssetCache {
     /// If the asset is not found in the cache, it is loaded from the source.
     #[inline]
     pub fn load<T: Asset>(&self, id: &str) -> Result<&Handle<T>, Error> {
-        let handle = self.load_untyped(id, Type::of_asset::<T>())?;
+        let handle = self.load_untyped(id, AssetType::of::<T>())?;
         Ok(handle.downcast_ref_ok())
     }
 
@@ -266,15 +266,18 @@ impl AssetCache {
         }
     }
 
-    fn load_untyped(&self, id: &str, typ: &Type) -> Result<&UntypedHandle, Error> {
-        match self.get_untyped(id, typ.type_id) {
+    /// Loads an asset.
+    ///
+    /// This is an equivalent of `load` but with a dynamic type.
+    pub fn load_untyped(&self, id: &str, typ: AssetType) -> Result<&UntypedHandle, Error> {
+        match self.get_untyped(id, typ.0.type_id) {
             Some(handle) => Ok(handle),
             None => self.add_asset(id, typ),
         }
     }
 
     #[cold]
-    fn add_asset(&self, id: &str, typ: &Type) -> Result<&UntypedHandle, Error> {
+    fn add_asset(&self, id: &str, typ: AssetType) -> Result<&UntypedHandle, Error> {
         log::trace!("Loading \"{id}\"");
 
         let id = SharedString::from(id);
@@ -284,13 +287,13 @@ impl AssetCache {
         }
 
         #[cfg(feature = "hot-reloading")]
-        if typ.hot_reloaded
+        if typ.0.hot_reloaded
             && let Some(reloader) = &self.0.reloader
         {
-            let (result, deps) = records::record(|| (typ.load)(self, id));
+            let (result, deps) = records::record(|| (typ.0.load)(self, id));
             let entry = result?;
 
-            let key = AssetKey::new(entry.inner().id().clone(), typ.type_id, self.downgrade());
+            let key = AssetKey::new(entry.inner().id().clone(), typ.0.type_id, self.downgrade());
             reloader.add_asset(key, deps);
 
             let handle = self.0.assets.insert(entry, &self.0.hasher);
@@ -298,7 +301,7 @@ impl AssetCache {
             return Ok(handle);
         }
 
-        let entry = (typ.load)(self, id)?;
+        let entry = (typ.0.load)(self, id)?;
         Ok(self.0.assets.insert(entry, &self.0.hasher))
     }
 
@@ -458,7 +461,7 @@ impl AssetCache {
 
         let (entry, deps) = records::record(|| {
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                (typ.load)(self, id.clone())
+                (typ.0.load)(self, id.clone())
             }))
         });
 

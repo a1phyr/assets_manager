@@ -146,6 +146,7 @@ pub use entry::{
 };
 
 mod key;
+pub use key::AssetType;
 
 pub mod source;
 

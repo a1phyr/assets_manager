@@ -1,6 +1,6 @@
 //! Definitions of cache entries
 
-use crate::{Asset, SharedString, asset::Storable, key::Type, utils::RwLock};
+use crate::{Asset, SharedString, asset::Storable, key::AssetType, utils::RwLock};
 use std::{
     any::{Any, TypeId},
     cell::UnsafeCell,
@@ -37,7 +37,7 @@ unsafe fn swap_any(a: &mut dyn Any, b: &mut dyn Any) {
 
 #[allow(dead_code)]
 pub(crate) struct Dynamic {
-    typ: &'static Type,
+    typ: AssetType,
 
     lock: RwLock<()>,
     reload_global: AtomicBool,
@@ -92,7 +92,7 @@ impl<T: Storable> Handle<T> {
             id,
             type_id: TypeId::of::<T>(),
             dynamic: Some(Dynamic {
-                typ: Type::of_asset::<T>(),
+                typ: AssetType::of::<T>(),
                 lock: RwLock::new(()),
                 reload_global: AtomicBool::new(false),
                 reload: AtomicReloadId::new(),
@@ -259,7 +259,7 @@ impl<T: ?Sized> Handle<T> {
 
     #[cfg(feature = "hot-reloading")]
     #[inline]
-    pub(crate) fn typ(&self) -> Option<&'static Type> {
+    pub(crate) fn typ(&self) -> Option<AssetType> {
         self.either(|| None, |d| Some(d.typ))
     }
 
