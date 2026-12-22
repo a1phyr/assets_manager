@@ -5,7 +5,7 @@ use crate::cache::WeakAssetCache;
 use crate::{Asset, AssetCache, Error, SharedString, entry::CacheEntry};
 
 impl TypeInner {
-    fn of<T: Asset>() -> &'static Self {
+    const fn of<T: Asset>() -> &'static Self {
         fn load<T: Asset>(cache: &AssetCache, id: SharedString) -> Result<CacheEntry, Error> {
             match T::load(cache, &id) {
                 Ok(asset) => Ok(CacheEntry::new(asset, id, cache.is_hot_reloaded())),
@@ -40,12 +40,12 @@ pub struct AssetType(pub(crate) &'static TypeInner);
 impl AssetType {
     /// Creates an `AssetType` for type `T`.
     #[inline]
-    pub fn of<T: Asset>() -> Self {
+    pub const fn of<T: Asset>() -> Self {
         Self(TypeInner::of::<T>())
     }
 
     /// Returns the `TypeId` of the type for which `self` was created.
-    pub fn type_id(&self) -> TypeId {
+    pub const fn type_id(&self) -> TypeId {
         self.0.type_id
     }
 }
